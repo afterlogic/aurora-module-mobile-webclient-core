@@ -1,37 +1,35 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getApiHost } from 'src/api/helpers'
-import { chunkReloadUrl, installPathname } from 'src/utils/document-url'
+import { chunkReloadUrl } from 'src/utils/document-url'
 
 describe('getApiHost', () => {
-  it('keeps a server-provided install path that is also a Vue section name', () => {
+  it.each([
+    ['/', '/'],
+    ['/mail-cx134/', '/mail-cx134/'],
+    ['/mail/#/mail/1/INBOX/', '/mail/'],
+    ['/mail-cx134/index.php', '/mail-cx134/'],
+  ])('resolves the API base from the page URL %s', (pageUrl, expectedPath) => {
+    const originalUrl = window.location.href
     const installPath = document.createElement('meta')
     installPath.name = 'aurora-install-path'
-    installPath.content = '/mail/'
+    installPath.content = '/'
     document.head.append(installPath)
+    window.history.replaceState(null, '', pageUrl)
     try {
-      expect(getApiHost()).toBe(window.location.origin + '/mail/')
+      expect(getApiHost()).toBe(window.location.origin + expectedPath)
     } finally {
+      window.history.replaceState(null, '', originalUrl)
       installPath.remove()
     }
   })
-})
 
-describe('installPathname', () => {
-  it('keeps the install path while the mobile entry query is present', () => {
-    expect(installPathname('/mail/', '?/mobile-version')).toBe('/mail/')
-    expect(installPathname('/webmail/index.php', '?/mobile-version')).toBe('/webmail/index.php')
-  })
-
-  it('drops a client route that replaced the document path', () => {
-    expect(installPathname('/mail', '')).toBe('/')
-    expect(installPathname('/mail/1/INBOX/', '')).toBe('/')
-    expect(installPathname('/webmail/files/personal/', '')).toBe('/webmail/')
-  })
-
-  it('leaves a normal install path unchanged', () => {
-    expect(installPathname('/', '')).toBe('/')
-    expect(installPathname('/webmail/', '')).toBe('/webmail/')
-    expect(installPathname('/webmail/index.php', '')).toBe('/webmail/index.php')
+  it('uses the configured development API base when present', () => {
+    vi.stubEnv('API', 'https://example.test/aurora')
+    try {
+      expect(getApiHost()).toBe('https://example.test/aurora/')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
 
